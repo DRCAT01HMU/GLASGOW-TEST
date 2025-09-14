@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc Nghiệm GCS - TEAMDRCAT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* slate-100 */
+            color: #1e293b; /* slate-800 */
+        }
+
+        .quiz-card {
+            display: none;
+        }
+        .quiz-card.active {
+            display: block;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .option-btn {
+            transition: all 0.2s ease-in-out;
+            border: 2px solid #e5e7eb; /* gray-200 */
+        }
+        .option-btn:hover:not(.disabled) {
+            border-color: #3b82f6; /* blue-500 */
+            background-color: #eff6ff; /* blue-50 */
+        }
+        .option-btn.correct {
+            background-color: #dcfce7; /* green-100 */
+            border-color: #22c55e; /* green-500 */
+            color: #166534; /* green-800 */
+        }
+        .option-btn.incorrect {
+            background-color: #fee2e2; /* red-100 */
+            border-color: #ef4444; /* red-500 */
+            color: #991b1b; /* red-800 */
+        }
+        .option-btn.disabled {
+            cursor: not-allowed;
+            opacity: 0.9;
+        }
+        .explanation {
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.5s ease-out;
+            opacity: 0;
+        }
+        .explanation.show {
+            max-height: 1000px;
+            opacity: 1;
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px dashed #cbd5e1;
+        }
+
+        #progress-bar-fill {
+            transition: width 0.5s ease-in-out;
+        }
+        
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-25deg);
+            font-size: 12vw;
+            font-weight: 900;
+            color: rgba(226, 232, 240, 0.8); /* slate-200 with 80% opacity */
+            z-index: 0;
+            pointer-events: none;
+            white-space: nowrap;
+            user-select: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="watermark">TEAMDRCAT</div>
+    
+    <div id="quiz-container" class="relative z-10 flex flex-col min-h-screen">
+        <!-- Header -->
+        <header class="bg-white/90 backdrop-blur-lg shadow-sm sticky top-0 z-40">
+            <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-slate-800">Trắc Nghiệm GCS</h1>
+                    <p class="text-sm text-slate-500 hidden md:block">Luyện tập đánh giá Glasgow Coma Scale.</p>
+                </div>
+                <div class="text-right">
+                    <div id="progress-text" class="text-base font-semibold text-slate-700">CASE 1 / 10</div>
+                     <div class="w-32 md:w-48 bg-slate-200 rounded-full h-2.5 mt-1">
+                        <div id="progress-bar-fill" class="bg-blue-600 h-2.5 rounded-full" style="width: 10%;"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="container mx-auto px-4 py-8 relative flex-grow">
+            <!-- Quiz Cards will be inserted here -->
+        </main>
+
+        <!-- Navigation -->
+        <footer class="container mx-auto px-4 py-4 sticky bottom-0 z-40">
+            <div class="max-w-4xl mx-auto flex justify-between items-center bg-white/90 backdrop-blur-lg p-4 rounded-xl shadow-2xl border border-slate-200">
+                <button id="prev-btn" class="px-6 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fas fa-arrow-left mr-2"></i> Quay lại
+                </button>
+                <div class="font-bold text-slate-600">
+                    <span id="current-case-display">1</span> / <span id="total-cases-display">10</span>
+                </div>
+                <button id="next-btn" class="px-6 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors shadow-lg">
+                    Case tiếp theo <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Results Screen -->
+    <div id="results-screen" class="hidden min-h-screen flex items-center justify-center p-4 relative z-50">
+        <div class="text-center bg-white p-8 md:p-12 rounded-2xl shadow-xl max-w-2xl w-full">
+            <i class="fas fa-award text-7xl text-amber-400"></i>
+            <h2 class="text-3xl md:text-4xl font-extrabold text-slate-800 mt-4">Hoàn Thành!</h2>
+            <p class="text-slate-600 mt-2 text-lg">Bạn đã hoàn thành bài trắc nghiệm.</p>
+            <div class="my-8">
+                <p class="text-xl">Kết quả của bạn:</p>
+                <p class="text-6xl font-bold text-blue-600 my-2"><span id="score">0</span>/<span id="total-questions-display">40</span></p>
+                <p id="result-message" class="text-lg font-medium text-slate-700"></p>
+            </div>
+            <button id="retry-btn" class="w-full md:w-auto px-8 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-transform hover:scale-105 shadow-lg">
+                <i class="fas fa-redo-alt mr-2"></i> Làm lại bài
+            </button>
+        </div>
+    </div>
+    
+    <footer id="main-footer">
+        <div class="container mx-auto px-6 py-6 text-center text-sm text-slate-600">
+            <p><b>Dữ liệu được biên soạn bởi TEAMDRCAT dựa trên kiến thức chuẩn Y Hà Nội và các Hướng dẫn Y Khoa cập nhật</b></p>
+        </div>
+    </footer>
+
+
+    <script>
+    const quizData = [
+        {
+            caseNumber: 1,
+            vignette: 'Một bệnh nhân nam 30 tuổi được đưa vào viện sau khi bị một tấm bê tông rơi vào đầu tại công trường. Tại phòng cấp cứu, khi bác sĩ dùng bút ấn mạnh vào giường móng tay của bệnh nhân, bệnh nhân không mở mắt, phát ra những tiếng rên rỉ không thành lời, và hai tay co cứng gập vào ngực, hai chân duỗi cứng.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 5, Nặng', 'GCS 6, Nặng', 'GCS 7, Nặng', 'GCS 8, Nặng'], correct: 1, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Không mở mắt khi kích thích đau -> <b>E1</b>.<br>• <b>Lời nói (V):</b> Kêu rên, phát âm không thành lời -> <b>V2</b>.<br>• <b>Vận động (M):</b> Gấp cứng mất vỏ (hai tay co cứng gập vào ngực) -> <b>M3</b>.<br>• <b>Tổng điểm:</b> GCS = 1 + 2 + 3 = 6 điểm.<br>• <b>Phân loại:</b> GCS ≤ 8 được phân loại là Chấn thương sọ não <b>Nặng</b>.' },
+                { question: 'Với điểm GCS là 6, ưu tiên hàng đầu trong xử trí ban đầu cho bệnh nhân này là gì?', options: ['Chuyển đi chụp CT sọ não ngay lập tức', 'Bất động cột sống cổ và đặt nội khí quản', 'Dùng thuốc giảm đau mạnh', 'Lấy máu làm xét nghiệm đông máu'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Theo nguyên tắc ATLS, một bệnh nhân có GCS ≤ 8 được coi là không có khả năng tự bảo vệ đường thở. Ưu tiên tuyệt đối là phải <b>đặt nội khí quản</b> để đảm bảo đường thở thông thoáng và cung cấp oxy. Do cơ chế chấn thương, việc bất động cột sống cổ cũng là bắt buộc.' },
+                { question: 'Đáp ứng vận động "Gấp cứng mất vỏ" (M3) phản ánh tổn thương ở mức nào của hệ thần kinh trung ương?', options: ['Vỏ não vận động', 'Bao trong', 'Phía trên nhân đỏ ở trung não', 'Phía dưới nhân đỏ ở trung não'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Tư thế gấp cứng mất vỏ (decorticate posturing) xảy ra khi có tổn thương các đường dẫn truyền thần kinh <b>phía trên nhân đỏ</b> (red nucleus) ở trung não, làm mất đi sự ức chế của vỏ não và gây ra tư thế co cứng hai tay, duỗi cứng hai chân.' },
+                { question: 'Tại sao việc đánh giá vận động (M) trong GCS được coi là yếu tố tiên lượng quan trọng nhất?', options: ['Vì nó dễ đánh giá nhất', 'Vì nó phản ánh chức năng của các vùng não sâu và thân não', 'Vì nó ít bị ảnh hưởng bởi các yếu tố gây nhiễu', 'Vì nó có tương quan mạnh mẽ nhất với kết quả điều trị và tỷ lệ tử vong'], correct: 3, explanation: '<b>Đáp án đúng: D.</b> Trong ba thành phần của GCS, đáp ứng vận động (M) đã được chứng minh là có giá trị tiên lượng mạnh mẽ nhất. Điểm M thấp (đặc biệt là M1, M2, M3) liên quan chặt chẽ với tỷ lệ tử vong cao hơn và kết quả chức năng kém hơn.' }
+            ]
+        },
+        {
+            caseNumber: 2,
+            vignette: 'Một phụ nữ 60 tuổi được đưa vào viện sau khi trượt chân ngã ở nhà. Khi gọi hỏi, bệnh nhân không mở mắt. Khi bác sĩ cấu vào vùng xương ức, bệnh nhân mở mắt, trả lời "tôi đang ở chợ" và cố dùng tay gạt tay bác sĩ ra khỏi ngực mình.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 10, Trung bình', 'GCS 11, Trung bình', 'GCS 12, Trung bình', 'GCS 13, Nhẹ'], correct: 1, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Mở mắt khi kích thích đau -> <b>E2</b>.<br>• <b>Lời nói (V):</b> Trả lời lẫn lộn (nói được thành câu nhưng sai về không gian/thời gian) -> <b>V4</b>.<br>• <b>Vận động (M):</b> Cấu gạt đúng khi kích thích đau (cử động có mục đích, hướng về phía kích thích) -> <b>M5</b>.<br>• <b>Tổng điểm:</b> GCS = 2 + 4 + 5 = 11 điểm.<br>• <b>Phân loại:</b> GCS từ 9-12 được phân loại là Chấn thương sọ não <b>Trung bình</b>.' },
+                { question: 'Trong đáp ứng vận động, sự khác biệt chính giữa "Cấu gạt đúng" (M5) và "Quờ quạng" (M4) là gì?', options: ['M5 là một cử động có chủ đích hướng về phía kích thích đau, M4 là cử động co rút chung chung không định hướng', 'M5 là duỗi cứng, M4 là gấp cứng', 'M5 là làm theo lệnh, M4 là cử động tự phát', 'Không có sự khác biệt rõ ràng, có thể cho điểm nào cũng được'], correct: 0, explanation: '<b>Đáp án đúng: A.</b> <b>M5 (Localizing)</b> là đáp ứng có tổ chức, bệnh nhân chủ động đưa tay về phía kích thích đau để loại bỏ nó. <b>M4 (Withdrawal)</b> là một phản xạ đơn giản hơn, bệnh nhân chỉ co chi lại để rút khỏi kích thích đau mà không có hành động chủ đích.' },
+                { question: 'Với chẩn đoán CTSN mức độ trung bình (GCS 11), thái độ xử trí nào là bắt buộc?', options: ['Cho bệnh nhân về nhà và dặn người nhà theo dõi', 'Nhập viện, chụp CT sọ não và theo dõi sát', 'Chỉ cần chụp X-quang sọ não', 'Đặt nội khí quản dự phòng'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Bất kỳ bệnh nhân nào có CTSN mức độ trung bình (GCS 9-12) đều phải được <b>nhập viện</b> để theo dõi chặt chẽ và <b>chụp CT sọ não</b> để phát hiện các tổn thương nội sọ. Nhóm này có nguy cơ diễn tiến xấu đi.' },
+                { question: 'Trong đáp ứng lời nói, "Trả lời lẫn lộn" (V4) khác với "Trả lời không phù hợp" (V3) như thế nào?', options: ['V4 nói được thành câu nhưng sai thông tin, V3 chỉ nói được các từ rời rạc, không thành câu', 'V4 nói lắp, V3 nói ngọng', 'V4 la hét, V3 rên rỉ', 'V4 nói đúng, V3 nói sai'], correct: 0, explanation: '<b>Đáp án đúng: A.</b> <b>V4 (Confused)</b>: Bệnh nhân có thể giao tiếp, nói thành câu hoàn chỉnh nhưng có biểu hiện mất định hướng. <b>V3 (Inappropriate Words)</b>: Bệnh nhân chỉ nói được các từ riêng lẻ, không liên quan đến câu hỏi và không tạo thành một câu có nghĩa.' },
+            ]
+        },
+        {
+            caseNumber: 3,
+            vignette: 'Một bệnh nhân nữ 25 tuổi bị tai nạn giao thông, có một vết thương rách lớn và sưng nề nhiều vùng quanh mắt phải khiến không thể mở mắt bên đó được. Mắt trái của bệnh nhân mở tự nhiên. Khi được yêu cầu giơ hai ngón tay, bệnh nhân giơ đúng. Bệnh nhân trả lời đúng tên, tuổi nhưng không biết mình đang ở đâu.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 13, Nhẹ', 'GCS 14, Nhẹ', 'GCS 11, Trung bình', 'Không thể đánh giá (Untestable)'], correct: 1, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Mắt trái mở tự nhiên. Mắt phải không mở được do sưng nề. Điểm E được lấy theo bên đáp ứng tốt nhất -> <b>E4</b>.<br>• <b>Lời nói (V):</b> Trả lời được nhưng lẫn lộn -> <b>V4</b>.<br>• <b>Vận động (M):</b> Làm đúng theo y lệnh -> <b>M6</b>.<br>• <b>Tổng điểm:</b> GCS = 4 + 4 + 6 = 14 điểm.<br>• <b>Phân loại:</b> Chấn thương sọ não <b>Nhẹ</b>.' },
+                { question: 'Cách ghi nhận chính xác nhất cho điểm Mở mắt (E) trong trường hợp này là gì?', options: ['E1 (Không mở mắt)', 'E2 (Mở mắt khi đau)', 'E4c (c là viết tắt của closed/chấn thương)', 'E không đánh giá được'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Khi một đáp ứng không thể thực hiện được do một yếu tố cản trở tại chỗ (sưng nề), điểm số sẽ được ghi kèm một ký tự để giải thích. Điểm E được lấy theo bên đáp ứng tốt nhất (mắt trái E4), và ghi chú thêm yếu tố cản trở ở mắt phải, ký hiệu là "c".' },
+                { question: 'Với GCS 14, theo Canadian CT Head Rule, bệnh nhân này có chỉ định chụp CT sọ não không?', options: ['Không, vì GCS > 13', 'Có, vì GCS < 15 sau 2 giờ chấn thương là một yếu tố nguy cơ cao', 'Chỉ cần chụp X-quang mặt', 'Có, vì bệnh nhân là nữ'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Theo Canadian CT Head Rule, một trong những yếu tố nguy cơ cao đòi hỏi phải chụp CT sọ não là <b>không đạt được GCS 15 trong vòng 2 giờ sau chấn thương</b>. Bệnh nhân này có GCS 14 do lú lẫn, do đó hoàn toàn có chỉ định chụp CT.' },
+                { question: 'Nếu bệnh nhân này sau đó được đặt nội khí quản, điểm GCS sẽ được ghi nhận như thế nào?', options: ['GCS 14T', 'GCS 10T', 'GCS 9T', 'GCS không còn giá trị'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Khi bệnh nhân được đặt nội khí quản, điểm Lời nói (V) không thể đánh giá và được ký hiệu là <b>T (Tube)</b>. Điểm GCS sẽ được tính dựa trên hai thành phần còn lại (E và M) và ghi kèm chữ T. <b>E4 + M6 = 10</b>, do đó ghi là GCS 10T.' }
+            ]
+        },
+        {
+            caseNumber: 4,
+            vignette: 'Một người đàn ông 45 tuổi, nghiện rượu, được tìm thấy bất tỉnh trên đường. Nồng độ cồn trong máu rất cao. Bệnh nhân được đặt nội khí quản. Sau khi ổn định, bác sĩ đánh giá GCS. Bệnh nhân không mở mắt khi kích thích đau. Khi cấu vào mu bàn tay, cánh tay bệnh nhân duỗi thẳng và xoay trong.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 3T, Nặng', 'GCS 4T, Nặng', 'GCS 5T, Nặng', 'Không thể đánh giá do say rượu'], correct: 0, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Không mở mắt khi kích thích đau -> <b>E1</b>.<br>• <b>Lời nói (V):</b> Đã đặt nội khí quản -> <b>VT</b>.<br>• <b>Vận động (M):</b> Duỗi cứng mất não -> <b>M2</b>.<br>• <b>Tổng điểm:</b> GCS = E1 + M2 = 3T.<br>• <b>Phân loại:</b> Chấn thương sọ não <b>Nặng</b>.' },
+                { question: 'Tư thế "Duỗi cứng mất não" (M2) phản ánh tổn thương ở mức nào của thân não?', options: ['Vỏ não hai bên', 'Trung não, phía trên nhân đỏ', 'Trung não hoặc cầu não, ở mức hoặc phía dưới nhân đỏ', 'Hành não'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Tư thế duỗi cứng mất não (decerebrate) là dấu hiệu rất nặng, xảy ra khi có tổn thương ở <b>trung não hoặc cầu não, tại mức hoặc phía dưới nhân đỏ</b>, làm mất hoàn toàn sự chi phối ức chế từ các trung tâm cao hơn.' },
+                { question: 'Sự hiện diện của tình trạng ngộ độc rượu ảnh hưởng đến việc tiên lượng bệnh nhân này như thế nào?', options: ['Làm cho tiên lượng tốt hơn', 'Không ảnh hưởng đến tiên lượng', 'Có thể làm GCS ban đầu thấp hơn mức độ tổn thương thực thể, cần đánh giá lại', 'Chắc chắn sẽ hồi phục hoàn toàn sau khi tỉnh rượu'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Ngộ độc rượu là yếu tố gây nhiễu, có thể làm điểm GCS thấp giả tạo so với tổn thương cấu trúc não thực sự. Cần phải đánh giá lại GCS sau khi nồng độ cồn giảm để có tiên lượng chính xác hơn.' },
+                { question: 'Khi ghi nhận GCS ở bệnh nhân đã đặt nội khí quản, tổng điểm được tính như thế nào?', options: ['Cộng điểm E và M, điểm V được cho là 1', 'Cộng điểm E và M, điểm V được cho là 0', 'Không tính tổng điểm, chỉ mô tả riêng điểm E và M kèm theo ký hiệu T', 'Cho tổng điểm GCS là 8T'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Theo quy ước chuẩn, khi một thành phần không thể đánh giá được, tổng điểm GCS sẽ không được tính. Thay vào đó, người khám sẽ mô tả chi tiết điểm của từng thành phần có thể đánh giá được và ghi chú thành phần không đánh giá được (ví dụ: E1, M2, VT).' }
+            ]
+        },
+        {
+            caseNumber: 5,
+            vignette: 'Một bệnh nhân nam 35 tuổi bị CTSN do đánh nhau. Tại khoa cấp cứu, bệnh nhân mở mắt tự nhiên, đi lại trong phòng. Khi được hỏi "Anh tên gì?", bệnh nhân trả lời "Hôm nay trời đẹp". Khi được yêu cầu "Anh giơ tay lên", bệnh nhân không làm theo.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 15, Nhẹ', 'GCS 13, Nhẹ', 'GCS 12, Trung bình', 'GCS 11, Trung bình'], correct: 1, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Mở mắt tự nhiên -> <b>E4</b>.<br>• <b>Lời nói (V):</b> Nói được các từ có nghĩa nhưng không phù hợp với câu hỏi -> <b>V3</b>.<br>• <b>Vận động (M):</b> Bệnh nhân đi lại được, cho thấy khả năng vận động có chủ đích ở mức cao nhất, dù không tuân theo một lệnh cụ thể do lú lẫn -> <b>M6</b>.<br>• <b>Tổng điểm:</b> GCS = 4 + 3 + 6 = 13 điểm.<br>• <b>Phân loại:</b> Chấn thương sọ não <b>Nhẹ</b>.' },
+                { question: 'Tình trạng bệnh nhân tỉnh táo, đi lại được nhưng không tuân theo y lệnh và trả lời không liên quan, gợi ý tổn thương ở vùng não nào?', options: ['Thân não', 'Tiểu não', 'Thùy trán và/hoặc thùy thái dương', 'Thùy chẩm'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Các chức năng cao cấp như hiểu ngôn ngữ, hình thành lời nói, và khả năng tuân theo mệnh lệnh (chức năng điều hành) được kiểm soát chủ yếu bởi <b>thùy trán</b> và <b>thùy thái dương</b>. Tổn thương ở các vùng này gây ra tình trạng lú lẫn.' },
+                { question: 'Với điểm GCS là 13, điều này có ý nghĩa gì về mặt tiên lượng?', options: ['Bệnh nhân chắc chắn sẽ hồi phục hoàn toàn', 'Tỷ lệ tử vong chung thấp (<1%) và tiên lượng chức năng tốt trong >90% trường hợp', 'Bệnh nhân có nguy cơ tử vong 50%', 'Bệnh nhân cần được phẫu thuật ngay lập tức'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Nhóm CTSN Nhẹ (GCS 13-15) có tiên lượng chung rất tốt. Tuy nhiên, một tỷ lệ nhỏ vẫn có thể có tổn thương nội sọ cần can thiệp, do đó việc chẩn đoán hình ảnh và theo dõi vẫn rất quan trọng.' },
+                { question: 'Làm thế nào để phân biệt "không tuân lệnh" do tổn thương não và "không tuân lệnh" do bất hợp tác ở một bệnh nhân tỉnh?', options: ['Không có cách nào phân biệt được', 'Dựa vào nồng độ cồn trong máu', 'Sử dụng một kích thích đau chuẩn hóa để tìm kiếm các đáp ứng phản xạ', 'Yêu cầu người nhà nói chuyện với bệnh nhân'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Khi bệnh nhân tỉnh nhưng không làm theo y lệnh (M6), bước tiếp theo là áp dụng một kích thích đau chuẩn. Phản ứng của bệnh nhân với cơn đau sẽ cho phép người khám phân biệt các mức độ đáp ứng thấp hơn một cách khách quan (M5, M4, M3, M2, M1).' }
+            ]
+        },
+        {
+            caseNumber: 6,
+            vignette: 'Một bé gái 18 tháng tuổi được đưa vào cấp cứu sau khi ngã từ trên giường. Bố mẹ cho biết bé khóc ngay sau ngã nhưng sau đó trở nên lừ đừ. Khi khám, bé không mở mắt, chỉ khóc và rên rỉ khi bị châm kim lấy máu, và co tay lại để rút khỏi kim châm.',
+            questions: [
+                { question: 'Điểm GCS nhi khoa (Pediatric GCS) của bệnh nhi này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 9, Trung bình', 'GCS 8, Nặng', 'GCS 7, Nặng', 'GCS 10, Trung bình'], correct: 0, explanation: '<b>Tính điểm GCS Nhi khoa:</b><br>• <b>Mở mắt (E):</b> Mở mắt khi bị kích thích đau -> <b>E2</b>.<br>• <b>Lời nói (V):</b> Khóc đáp ứng với đau -> <b>V3</b>.<br>• <b>Vận động (M):</b> Co rút đáp ứng với đau -> <b>M4</b>.<br>• <b>Tổng điểm:</b> GCS = 2 + 3 + 4 = 9 điểm.<br>• <b>Phân loại:</b> Chấn thương sọ não <b>Trung bình</b>.' },
+                { question: 'Ở trẻ nhỏ, dấu hiệu nào sau đây là một chỉ điểm nhạy của tăng áp lực nội sọ?', options: ['Tăng huyết áp', 'Thóp phồng và căng', 'Mạch chậm', 'Sốt cao'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Ở trẻ sơ sinh và trẻ nhỏ còn thóp, một cái <b>thóp phồng, căng</b> và không còn đập theo nhịp mạch là một dấu hiệu lâm sàng rất đáng tin cậy của tình trạng tăng ICP.' },
+                { question: 'Loại máu tụ nội sọ nào thường gặp nhất ở trẻ em sau chấn thương và thường có tiên lượng tốt nếu được xử trí kịp thời?', options: ['Máu tụ dưới màng cứng mạn tính', 'Máu tụ ngoài màng cứng (EDH)', 'Tổn thương sợi trục lan tỏa (DAI)', 'Máu tụ trong nhu mô'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Máu tụ ngoài màng cứng (EDH) là một trong những tổn thương cần can thiệp phẫu thuật phổ biến nhất ở trẻ em sau chấn thương, và thường có tiên lượng rất tốt nếu được phẫu thuật nhanh chóng.' },
+                { question: 'Trong GCS nhi khoa, đáp ứng lời nói tốt nhất (V5) ở một trẻ 18 tháng tuổi là gì?', options: ['Trả lời đúng tên', 'Nói được các từ đơn', 'Cười và bi bô phù hợp', 'Im lặng'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Ở trẻ chưa biết nói, đáp ứng lời nói tốt nhất (V5) là <b>Cười, hướng theo âm thanh, bi bô phù hợp</b>, cho thấy trẻ có tương tác phù hợp với môi trường.' }
+            ]
+        },
+        {
+            caseNumber: 7,
+            vignette: 'Một bệnh nhân nam 65 tuổi, sau đột quỵ nhồi máu não 1 năm trước, bị ngã đập đầu. Bệnh nhân có di chứng thất ngôn Broca. Khi khám, bệnh nhân mở mắt tự nhiên. Khi được yêu cầu giơ tay phải, anh ta giơ lên được. Khi hỏi "Anh có đau ở đâu không?", bệnh nhân chỉ phát ra được những âm thanh ú ớ.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 9a, Trung bình', 'GCS 12a, Trung bình', 'GCS 13a, Nhẹ', 'GCS 15, Nhẹ'], correct: 1, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Mở mắt tự nhiên -> <b>E4</b>.<br>• <b>Lời nói (V):</b> Bệnh nhân chỉ ú ớ do di chứng thất ngôn cũ. Đáp ứng này được chấm điểm <b>V2 (Kêu rên/âm thanh không thành lời)</b> và ghi chú "a" (aphasia).<br>• <b>Vận động (M):</b> Làm theo lệnh -> <b>M6</b>.<br>• <b>Tổng điểm:</b> GCS = 4 + 2 + 6 = 12a. <br>• <b>Phân loại:</b> <b>Trung bình</b>.' },
+                { question: 'Tình trạng thất ngôn Broca (thất ngôn diễn đạt) thường do tổn thương ở vùng nào của bán cầu não ưu thế?', options: ['Vùng vỏ não thị giác sơ cấp ở thùy chẩm', 'Hồi hải mã ở thùy thái dương', 'Hồi trán dưới (khu vực Broca)', 'Hồi đỉnh trên'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Khu vực Broca, nằm ở <b>hồi trán dưới</b> của bán cầu não ưu thế (thường là bên trái), chịu trách nhiệm cho việc "lập trình" vận động của lời nói, gây ra tình trạng hiểu được nhưng khó diễn đạt.' },
+                { question: 'Làm thế nào để đánh giá đáp ứng vận động (M) ở bệnh nhân thất ngôn không thể tuân theo y lệnh bằng lời nói?', options: ['Chỉ có thể cho điểm M1', 'Yêu cầu bệnh nhân viết ra câu trả lời', 'Sử dụng các y lệnh không lời (ví dụ: ra hiệu) và kích thích đau', 'Dựa vào đáp ứng lời nói để suy ra điểm vận động'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Ở bệnh nhân thất ngôn, người khám nên thử dùng các <b>y lệnh không lời</b> (làm mẫu, ra hiệu). Nếu không thành công, cần phải sử dụng <b>kích thích đau</b> để đánh giá các mức độ đáp ứng thấp hơn một cách khách quan.' },
+                { question: 'CTSN trên một bộ não đã có tổn thương đột quỵ từ trước có tiên lượng như thế nào?', options: ['Tốt hơn, vì não đã "quen" với tổn thương', 'Tương đương', 'Xấu hơn, do giảm khả năng dự trữ và phục hồi của não', 'Không thể tiên lượng được'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Một bộ não đã có tổn thương từ trước có <b>khả năng dự trữ thần kinh (neural reserve) thấp hơn</b>. Do đó, một chấn thương có cùng mức độ nặng sẽ gây ra hậu quả lâm sàng nghiêm trọng hơn và có tiên lượng phục hồi kém hơn.' }
+            ]
+        },
+        {
+            caseNumber: 8,
+            vignette: 'Một bệnh nhân 20 tuổi bị ngã từ trên cao, chấn thương cả đầu và cột sống. Bệnh nhân tỉnh, mở mắt tự nhiên. Anh ta nói chuyện được nhưng có vẻ lú lẫn, không nhớ chuyện gì đã xảy ra. Khám vận động cho thấy bệnh nhân bị liệt hoàn toàn hai chân và hai tay (liệt tứ chi).',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 9, Trung bình', 'GCS 8, Nặng', 'GCS 14, Nhẹ', 'GCS 3, Nặng'], correct: 2, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Mở mắt tự nhiên -> <b>E4</b>.<br>• <b>Lời nói (V):</b> Trả lời lú lẫn -> <b>V4</b>.<br>• <b>Vận động (M):</b> Không thể đánh giá do liệt tủy. GCS dùng để đánh giá chức năng não. Vì bệnh nhân tỉnh và giao tiếp được, chức năng não không ở mức độ nặng. Điểm M được giả định là tốt nhất có thể cho chức năng não (M6) và ghi chú rõ tình trạng liệt. -> <b>M6</b>.<br>• <b>Tổng điểm:</b> GCS = 4 + 4 + 6 = 14 điểm.<br>• <b>Phân loại:</b> <b>Nhẹ</b>.' },
+                { question: 'Việc bệnh nhân bị liệt tứ chi nhưng GCS ở mức nhẹ (tỉnh táo) gợi ý tổn thương ở vị trí nào?', options: ['Vỏ não vận động hai bên', 'Thân não', 'Tủy sống cổ', 'Đám rối thần kinh cánh tay hai bên'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Sự phân ly giữa trạng thái ý thức còn tốt và tình trạng liệt vận động - cảm giác toàn bộ là dấu hiệu kinh điển của một <b>tổn thương tủy sống cổ</b> cấp tính, cắt đứt đường dẫn truyền giữa não bộ và cơ thể.' },
+                { question: 'Loại sốc nào có thể xảy ra ở bệnh nhân bị chấn thương tủy sống cổ cao?', options: ['Sốc mất máu', 'Sốc tim', 'Sốc thần kinh (Neurogenic Shock)', 'Sốc phản vệ'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Sốc thần kinh xảy ra do tổn thương tủy sống cao, làm mất trương lực giao cảm, dẫn đến bộ ba kinh điển: <b>tụt huyết áp</b> (do giãn mạch), <b>mạch chậm</b>, và da ấm, khô.' },
+                { question: 'Khi đánh giá GCS ở bệnh nhân bị liệt do tổn thương tủy, người khám nên làm gì để đánh giá đáp ứng vận động (M)?', options: ['Cho điểm M1 vì bệnh nhân không cử động được', 'Dựa vào sự co của các cơ mặt', 'Yêu cầu bệnh nhân thực hiện các cử động trên mức tổn thương', 'Ghi là "M không thể đánh giá" và không tính tổng điểm'], correct: 3, explanation: '<b>Đáp án đúng: D.</b> Cách tiếp cận chính xác nhất là ghi nhận rằng đáp ứng vận động của chi <b>không thể đánh giá được (untestable)</b> do liệt tủy. Việc cố gắng cho một điểm số có thể gây nhầm lẫn vì nó không phản ánh chức năng của não bộ. Người khám nên mô tả chi tiết: E4, V4, M<sub>untestable</sub>.' }
+            ]
+        },
+        {
+            caseNumber: 9,
+            vignette: 'Một bệnh nhân 20 tuổi vào viện vì CTSN rất nặng. Bệnh nhân đã được đặt nội khí quản. Khi bác sĩ kích thích đau bằng cách ấn mạnh lên khớp thái dương-hàm, bệnh nhân không mở mắt, và cả bốn chi đều duỗi cứng, hai cánh tay xoay vào trong.',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 3T, Nặng', 'GCS 4T, Nặng', 'GCS 5T, Nặng', 'GCS 6T, Nặng'], correct: 0, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Không mở mắt khi kích thích đau -> <b>E1</b>.<br>• <b>Lời nói (V):</b> Đã đặt nội khí quản -> <b>VT</b>.<br>• <b>Vận động (M):</b> Duỗi cứng mất não -> <b>M2</b>.<br>• <b>Tổng điểm:</b> GCS = E1 + M2 = 3T.<br>• <b>Phân loại:</b> Chấn thương sọ não <b>Nặng</b>.' },
+                { question: 'Tư thế duỗi cứng mất não (M2) thường tiên lượng xấu hơn tư thế gấp cứng mất vỏ (M3) vì nó phản ánh tổn thương ở đâu?', options: ['Thấp hơn trong thân não', 'Cao hơn trong thân não', 'Ở vỏ não', 'Ở tủy sống'], correct: 0, explanation: '<b>Đáp án đúng: A.</b> Duỗi cứng mất não (M2) phản ánh một tổn thương ở mức <b>thấp hơn và lan rộng hơn trong thân não</b> so với gấp cứng mất vỏ (M3), cho thấy tổn thương đã lan đến hoặc qua mức nhân đỏ. Do đó, M2 là một dấu hiệu tiên lượng xấu hơn M3.' },
+                { question: 'Ngoài GCS, thang điểm nào sau đây cũng được sử dụng để đánh giá chức năng thân não và có giá trị tiên lượng trong CTSN nặng?', options: ['Thang điểm Hunt và Hess', 'Thang điểm FOUR (Full Outline of UnResponsiveness)', 'Thang điểm Rankin sửa đổi (mRS)', 'Thang điểm NIHSS (NIH Stroke Scale)'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Thang điểm <b>FOUR</b> được phát triển để khắc phục hạn chế của GCS ở bệnh nhân nặng, bằng cách đánh giá thêm <b>phản xạ thân não</b> và <b>kiểu thở</b>, cung cấp thông tin chi tiết về mức độ tổn thương thân não.' },
+                { question: 'Với bệnh cảnh lâm sàng này (GCS 3T, duỗi cứng mất não), mục tiêu chính của hồi sức là gì?', options: ['Cố gắng làm cho bệnh nhân tỉnh lại ngay lập tức', 'Ngăn ngừa tổn thương não thứ phát bằng cách duy trì tưới máu não và oxy hóa', 'Tìm và lấy bỏ dị vật trong não', 'Chuẩn bị cho việc hiến tạng'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Mặc dù tiên lượng rất xấu, nguyên tắc điều trị cho bất kỳ bệnh nhân CTSN nặng nào vẫn là <b>ngăn ngừa tổn thương não thứ phát</b>. Điều này bao gồm việc duy trì ổn định huyết động, đảm bảo oxy hóa máu tốt, và kiểm soát áp lực nội sọ.' }
+            ]
+        },
+        {
+            caseNumber: 10,
+            vignette: 'Một sinh viên 19 tuổi, bị ngã xe đạp không đội mũ bảo hiểm. Cô không bất tỉnh nhưng cảm thấy "choáng". Tại phòng cấp cứu, cô tỉnh táo, mở mắt tự nhiên, làm theo mọi y lệnh. Khi hỏi chuyện, cô trả lời đúng tên, tuổi, nơi ở, nhưng khi hỏi "Hôm nay là tháng mấy?", cô trả lời "Tháng 7" (thời điểm thực tế là tháng 10).',
+            questions: [
+                { question: 'Điểm GCS của bệnh nhân này là bao nhiêu và được phân loại là CTSN mức độ nào?', options: ['GCS 15, Nhẹ', 'GCS 14, Nhẹ', 'GCS 13, Nhẹ', 'GCS 12, Trung bình'], correct: 1, explanation: '<b>Tính điểm:</b><br>• <b>Mở mắt (E):</b> Mở mắt tự nhiên -> <b>E4</b>.<br>• <b>Lời nói (V):</b> Giao tiếp được nhưng có sự mất định hướng về thời gian -> <b>V4 (Trả lời lẫn lộn)</b>.<br>• <b>Vận động (M):</b> Làm theo mọi y lệnh -> <b>M6</b>.<br>• <b>Tổng điểm:</b> GCS = 4 + 4 + 6 = 14 điểm.<br>• <b>Phân loại:</b> Chấn thương sọ não <b>Nhẹ</b>.' },
+                { question: 'Tình trạng mất định hướng về thời gian của bệnh nhân là một biểu hiện của:', options: ['Mất trí nhớ ngược chiều (Retrograde amnesia)', 'Mất trí nhớ xuôi chiều (Anterograde amnesia)', 'Lú lẫn sau chấn động (Post-traumatic confusion)', 'Thất ngôn Wernicke'], correct: 2, explanation: '<b>Đáp án đúng: C.</b> Đây là biểu hiện kinh điển của tình trạng <b>lú lẫn sau một chấn động não</b>. Bệnh nhân có thể tỉnh táo nhưng khả năng xử lý thông tin, trí nhớ ngắn hạn và định hướng bị suy giảm tạm thời.' },
+                { question: 'Theo các quy tắc sàng lọc CT (ví dụ CCHR), bệnh nhân này có cần chụp CT sọ não không?', options: ['Không, vì đây chỉ là chấn động não đơn giản', 'Có, vì GCS là 14 (thấp hơn 15)', 'Không, chỉ cần theo dõi tại phòng cấp cứu trong 6 giờ', 'Chỉ cần chụp nếu bệnh nhân nôn'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Cả Canadian CT Head Rule và New Orleans Criteria đều xác định rằng một điểm GCS là 14 (thấp hơn mức tối đa 15) là một yếu tố nguy cơ và là một <b>chỉ định để chụp CT sọ não</b>.' },
+                { question: 'Lời khuyên nào là quan trọng nhất cần đưa ra cho bệnh nhân này khi ra viện (giả sử CT bình thường)?', options: ['Bệnh nhân có thể quay lại học tập và chơi thể thao ngay lập tức', 'Cần nghỉ ngơi tương đối về thể chất và trí óc, tránh các hoạt động có nguy cơ tái chấn thương', 'Cần dùng thuốc chống co giật trong 1 tuần', 'Cần uống nhiều rượu để giúp thư giãn'], correct: 1, explanation: '<b>Đáp án đúng: B.</b> Sau một chấn động não, não bộ cần thời gian để hồi phục. Bệnh nhân nên được khuyên <b>nghỉ ngơi tương đối</b> và <b>tránh các hoạt động có nguy cơ gây ra một chấn thương đầu khác</b> cho đến khi hồi phục hoàn toàn.' }
+            ]
+        }
+    ];
+
+    const mainContainer = document.querySelector('main');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const currentCaseDisplay = document.getElementById('current-case-display');
+    const totalCasesDisplay = document.getElementById('total-cases-display');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const progressText = document.getElementById('progress-text');
+    const quizContainer = document.getElementById('quiz-container');
+    const resultsScreen = document.getElementById('results-screen');
+    const scoreDisplay = document.getElementById('score');
+    const totalQuestionsDisplay = document.getElementById('total-questions-display');
+    const resultMessage = document.getElementById('result-message');
+    const retryBtn = document.getElementById('retry-btn');
+    const confettiContainer = document.getElementById('confetti-container');
+    const mainFooter = document.getElementById('main-footer');
+
+    let currentCaseIndex = 0;
+    let score = 0;
+    let userAnswers = Array(quizData.length).fill(null).map(() => Array(4).fill(null));
+
+    function renderQuiz() {
+        mainContainer.innerHTML = '';
+        quizData.forEach((caseData, caseIndex) => {
+            const caseEl = document.createElement('div');
+            caseEl.id = `case-${caseIndex}`;
+            caseEl.classList.add('quiz-card', 'bg-white', 'p-6', 'md:p-8', 'rounded-xl', 'shadow-lg', 'border', 'border-slate-200');
+             if (caseIndex !== currentCaseIndex) {
+                caseEl.classList.add('hidden');
+            } else {
+                 caseEl.classList.add('active');
+            }
+            
+            let questionsHTML = caseData.questions.map((q, qIndex) => `
+                <div class="mb-8 question-block" data-case="${caseIndex}" data-question="${qIndex}">
+                    <p class="font-semibold text-lg text-slate-700 mb-3">${qIndex + 1}. ${q.question}</p>
+                    <div class="space-y-3">
+                        ${q.options.map((opt, oIndex) => `
+                            <button class="option-btn bg-white w-full text-left p-3 rounded-lg font-medium text-slate-700 flex items-center" data-option="${oIndex}">
+                                <span class="bg-slate-200 text-slate-600 font-bold rounded px-2 py-1 mr-3">${String.fromCharCode(65 + oIndex)}</span>
+                                <span>${opt}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="explanation mt-4 p-4 bg-slate-50 rounded-lg text-slate-600">
+                        <p class="font-bold text-slate-800">Giải thích:</p>
+                        <div class="mt-2 text-sm">${q.explanation}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            caseEl.innerHTML = `
+                <div>
+                    <div class="mb-6 pb-4 border-b border-slate-200">
+                        <h2 class="text-xl md:text-2xl font-bold text-blue-600">CASE ${caseData.caseNumber}</h2>
+                        <p class="mt-2 text-slate-600">${caseData.vignette}</p>
+                    </div>
+                    <div>${questionsHTML}</div>
+                    <div id="progress-container-case-${caseIndex}" class="mt-6 pt-4 border-t border-slate-200">
+                         <div class="text-sm font-semibold text-slate-700 mb-1 text-center">Tiến độ Case</div>
+                        <div class="w-full bg-slate-200 rounded-full h-2.5">
+                            <div class="progress-bar-fill-case bg-blue-600 h-2.5 rounded-full" style="width: 0%; transition: width 0.5s ease-in-out;"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            mainContainer.appendChild(caseEl);
+        });
+
+        addEventListeners();
+        updateNavigation();
+        restoreAnswers();
+    }
+    
+    function addEventListeners() {
+        document.querySelectorAll('.option-btn').forEach(btn => {
+            btn.addEventListener('click', handleOptionClick);
+        });
+    }
+    
+    function handleOptionClick(e) {
+        const selectedBtn = e.currentTarget;
+        const questionBlock = selectedBtn.closest('.question-block');
+        const caseIndex = parseInt(questionBlock.dataset.case);
+        const questionIndex = parseInt(questionBlock.dataset.question);
+        const selectedOptionIndex = parseInt(selectedBtn.dataset.option);
+
+        if (userAnswers[caseIndex][questionIndex] !== null) return;
+        
+        userAnswers[caseIndex][questionIndex] = selectedOptionIndex;
+
+        const questionData = quizData[caseIndex].questions[questionIndex];
+        const isCorrect = selectedOptionIndex === questionData.correct;
+
+        if (isCorrect) {
+            score++;
+        }
+
+        const options = questionBlock.querySelectorAll('.option-btn');
+        options.forEach((opt, index) => {
+            opt.classList.add('disabled');
+            const contentSpan = opt.querySelector('span:last-child');
+            if (index === questionData.correct) {
+                opt.classList.add('correct');
+                contentSpan.insertAdjacentHTML('afterend', ' <i class="fas fa-check-circle ml-auto"></i>');
+            }
+            if (index === selectedOptionIndex && !isCorrect) {
+                opt.classList.add('incorrect');
+                contentSpan.insertAdjacentHTML('afterend', ' <i class="fas fa-times-circle ml-auto"></i>');
+            }
+        });
+
+        const explanationEl = questionBlock.querySelector('.explanation');
+        explanationEl.classList.add('show');
+        updateCaseProgressBar(caseIndex);
+    }
+
+    function updateCaseProgressBar(caseIndex) {
+        const answeredCount = userAnswers[caseIndex].filter(ans => ans !== null).length;
+        const totalCount = quizData[caseIndex].questions.length;
+        const percentage = (answeredCount / totalCount) * 100;
+        const progressBar = document.querySelector(`#case-${caseIndex} .progress-bar-fill-case`);
+        if(progressBar) {
+            progressBar.style.width = `${percentage}%`;
+        }
+    }
+
+
+    function restoreAnswers() {
+       userAnswers.forEach((caseAnswers, caseIndex) => {
+          const caseEl = document.getElementById(`case-${caseIndex}`);
+          if (!caseEl) return;
+          caseAnswers.forEach((answer, questionIndex) => {
+              if (answer !== null) {
+                  const questionBlock = caseEl.querySelector(`.question-block[data-question="${questionIndex}"]`);
+                  if (questionBlock) {
+                      const selectedBtn = questionBlock.querySelector(`.option-btn[data-option="${answer}"]`);
+                      if (selectedBtn && !selectedBtn.classList.contains('disabled')) {
+                          const questionData = quizData[caseIndex].questions[questionIndex];
+                          const isCorrect = answer === questionData.correct; // This line was missing
+                          const options = questionBlock.querySelectorAll('.option-btn');
+                          options.forEach((opt, index) => {
+                              opt.classList.add('disabled');
+                              const contentSpan = opt.querySelector('span:last-child');
+                              if (index === questionData.correct) {
+                                  opt.classList.add('correct');
+                                  if (!opt.querySelector('i')) contentSpan.insertAdjacentHTML('afterend', ' <i class="fas fa-check-circle ml-auto"></i>');
+                              }
+                              if (index === answer && !isCorrect) {
+                                  opt.classList.add('incorrect');
+                                   if (!opt.querySelector('i')) contentSpan.insertAdjacentHTML('afterend', ' <i class="fas fa-times-circle ml-auto"></i>');
+                              }
+                          });
+                          
+                          const explanationEl = questionBlock.querySelector('.explanation');
+                          explanationEl.classList.add('show');
+                      }
+                  }
+              }
+          });
+          updateCaseProgressBar(caseIndex);
+      });
+    }
+
+    function updateNavigation() {
+        document.querySelectorAll('.quiz-card').forEach((card, index) => {
+            card.classList.toggle('active', index === currentCaseIndex);
+            card.classList.toggle('hidden', index !== currentCaseIndex);
+        });
+
+        currentCaseDisplay.textContent = currentCaseIndex + 1;
+        progressText.textContent = `CASE ${currentCaseIndex + 1} / ${quizData.length}`;
+        progressBarFill.style.width = `${((currentCaseIndex + 1) / quizData.length) * 100}%`;
+        
+        prevBtn.disabled = currentCaseIndex === 0;
+        
+        if (currentCaseIndex === quizData.length - 1) {
+            nextBtn.innerHTML = 'Xem kết quả <i class="fas fa-poll ml-2"></i>';
+            nextBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+            nextBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+        } else {
+            nextBtn.innerHTML = 'Case tiếp theo <i class="fas fa-arrow-right ml-2"></i>';
+            nextBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+            nextBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+        }
+    }
+
+    function showResults() {
+        document.getElementById('quiz-container').classList.add('hidden');
+        document.getElementById('main-footer').classList.add('hidden');
+        resultsScreen.classList.remove('hidden');
+        scoreDisplay.textContent = score;
+        let message = '';
+        const percentage = (score / (quizData.length * 4)) * 100;
+        if (percentage >= 90) {
+            message = 'Xuất sắc! Kiến thức của bạn rất vững chắc.';
+        } else if (percentage >= 70) {
+            message = 'Rất tốt! Bạn đã nắm vững hầu hết các khái niệm.';
+        } else if (percentage >= 50) {
+            message = 'Khá tốt! Hãy ôn lại một chút để hoàn thiện hơn.';
+        } else {
+            message = 'Cần cố gắng hơn. Hãy làm lại bài để củng cố kiến thức nhé!';
+        }
+        resultMessage.textContent = message;
+    }
+
+    function changeCase(direction) {
+        const nextCaseIndex = currentCaseIndex + direction;
+        if (nextCaseIndex >= 0 && nextCaseIndex < quizData.length) {
+            currentCaseIndex = nextCaseIndex;
+            renderQuiz();
+            window.scrollTo(0, 0);
+        } else if (nextCaseIndex === quizData.length) {
+            showResults();
+        }
+    }
+    
+    nextBtn.addEventListener('click', () => changeCase(1));
+    prevBtn.addEventListener('click', () => changeCase(-1));
+    
+    retryBtn.addEventListener('click', () => {
+        currentCaseIndex = 0;
+        score = 0;
+        userAnswers = Array(quizData.length).fill(null).map(() => Array(4).fill(null));
+        resultsScreen.classList.add('hidden');
+        document.getElementById('quiz-container').classList.remove('hidden');
+        document.getElementById('main-footer').classList.remove('hidden');
+        renderQuiz();
+    });
+    
+    // Initial Render
+    totalCasesDisplay.textContent = quizData.length;
+    totalQuestionsDisplay.textContent = quizData.length * 4;
+    renderQuiz();
+    </script>
+</body>
+</html>
+
